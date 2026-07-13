@@ -675,6 +675,65 @@ namespace EXPX {
             }
         }
 
+        struct LoginLicenseResult {
+            bool Success;
+            std::string Message;
+            UserData User;
+        };
+
+        LoginLicenseResult LoginLicense(const std::string& licenseKey) {
+            LoginLicenseResult result{ false, "", {} };
+
+            if (!IsInitialized) {
+                SetResponseMessage("Error: Call EXPX.Init() first");
+                result.Message = Response();
+                return result;
+            }
+
+            if (licenseKey.empty()) {
+                SetResponseMessage("Error: License key cannot be empty");
+                result.Message = Response();
+                return result;
+            }
+
+            try {
+                ApiResponse apiResp = PerformRequest(_xor_("loginlicense").str(), {
+                    {"licenseKey", licenseKey},
+                    {"secret", Secret},
+                    {"appName", AppName},
+                    {"appVersion", Version},
+                    {"hwid", GetHWID()}
+                });
+
+                if (!apiResp.Success) {
+                    SetResponseMessage(apiResp.Message.empty() ? "License login failed" : apiResp.Message);
+                    result.Message = Response();
+                    return result;
+                }
+
+                IsLoggedIn = true;
+                CurrentUser.Username = apiResp.Username; 
+                CurrentUser.Subscription = apiResp.Subscription;
+                CurrentUser.Expiry = apiResp.Expiry;
+
+                SetResponseMessage("Login successful! License verified. Welcome, " + CurrentUser.Username);
+                result.Success = true;
+                result.Message = Response();
+                result.User = CurrentUser;
+                return result;
+            }
+            catch (const std::exception& ex) {
+                SetResponseMessage(ex.what());
+                result.Message = Response();
+                return result;
+            }
+            catch (...) {
+                SetResponseMessage("Connection error");
+                result.Message = Response();
+                return result;
+            }
+        }
+
         struct RegisterResult {
             bool Success;
             std::string Message;
